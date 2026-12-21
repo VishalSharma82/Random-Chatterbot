@@ -3,6 +3,7 @@ export interface Message {
   from: string;
   text: string;
   timestamp: string;
+  type?: 'user' | 'system';
 }
 
 export interface UserState {
@@ -11,8 +12,27 @@ export interface UserState {
   gender: string;
   partnerId: string | null;
   partnerName: string | null;
+  partnerCode: string | null;
+  partnerGender: string;
 }
 
-export interface Friend {
-  code: string;
+export interface ToastItem {
+  id: string;
+  type: 'info' | 'success' | 'warning' | 'error';
+  title: string;
+  message?: string;
+}
+
+export type CallState = 'idle' | 'calling' | 'ringing' | 'connecting' | 'connected';
+
+export interface IncomingCallData {
+  from: string;
+  offer: RTCSessionDescriptionInit;
+  video: boolean;
+  name: string;
+}
+
+export interface RemoteMediaState {
+  audioEnabled: boolean;
+  videoEnabled: boolean;
 }

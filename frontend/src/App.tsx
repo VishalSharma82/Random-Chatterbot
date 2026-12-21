@@ -1,100 +1,177 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import { useChat } from './hooks/useChat';
 import { ProfilePanel } from './components/ProfilePanel';
 import { ChatArea } from './components/ChatArea';
 import { CallOverlay } from './components/CallOverlay';
-import { Menu } from 'lucide-react';
-import { AnimatePresence } from 'framer-motion';
+import { ToastContainer } from './components/ToastContainer';
+import { GuideModal } from './components/GuideModal';
 
 function App() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
+
   const {
+    connected,
+    onlineCount,
+    isSearching,
+    searchSeconds,
+    soundEnabled,
+    toggleSound,
     userState,
     setUserState,
     messages,
     friends,
     partnerTyping,
+    toasts,
+    dismissToast,
+    pushToast,
     sendMessage,
     sendTyping,
     findPartner,
+    cancelSearch,
     addFriend,
     skipPartner,
+    leaveChat,
+    /* Call state & actions */
+    callState,
+    incomingCall,
+    isVideoCall,
+    isMuted,
+    isCameraOn,
+    localStream,
+    remoteStream,
+    remoteHasVideo,
+    remoteMediaState,
+    callDuration,
+    hasMultipleCameras,
+    isCallMinimized,
+    setIsCallMinimized,
     startCall,
     acceptCall,
     rejectCall,
     endCall,
-    incomingCall,
-    callActive,
-    isCalling,
-    localStream,
-    remoteStream,
+    toggleMute,
+    toggleCamera,
+    flipCamera,
     switchRequest,
+    switchPending,
     requestVideoSwitch,
     respondVideoSwitch,
   } = useChat();
 
-  const handleStartChat = (searchCode?: string) => {
-    findPartner(searchCode);
-    setIsSidebarOpen(false);
-  };
+  const handleStartChat = useCallback(
+    (searchCode?: string) => {
+      findPartner(searchCode);
+      setIsSidebarOpen(false);
+    },
+    [findPartner]
+  );
 
-  const handleExit = () => {
-    window.location.reload();
-  };
+  const handleCopyCode = useCallback(
+    async (code: string) => {
+      try {
+        await navigator.clipboard.writeText(code);
+        pushToast('success', 'Access code copied!', `Share "${code}" with your friend.`);
+      } catch {
+        pushToast('info', 'Your Access Code', code);
+      }
+    },
+    [pushToast]
+  );
+
+  const isPartnerFriend = Boolean(
+    userState.partnerCode && friends.includes(userState.partnerCode)
+  );
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-slate-900 border-indigo-500/20 border">
+    <div className="flex h-[100dvh] w-screen overflow-hidden bg-[#080d1a] text-slate-100 relative">
+      {/* Global Non-Blocking Toasts */}
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+
+      {/* Quick Start Guide Modal */}
+      <GuideModal
+        isOpen={isGuideOpen}
+        onClose={() => setIsGuideOpen(false)}
+        onStartRandom={() => handleStartChat()}
+      />
+
+      {/* Voice / Video Call Overlay */}
       <AnimatePresence>
         <CallOverlay
+          callState={callState}
           incomingCall={incomingCall}
-          callActive={callActive}
-          isCalling={isCalling}
+          partnerName={userState.partnerName || 'Stranger'}
+          isVideoCall={isVideoCall}
+          isMuted={isMuted}
+          isCameraOn={isCameraOn}
           localStream={localStream}
           remoteStream={remoteStream}
+          remoteHasVideo={remoteHasVideo}
+          remoteMediaState={remoteMediaState}
+          callDuration={callDuration}
           switchRequest={switchRequest}
+          switchPending={switchPending}
+          hasMultipleCameras={hasMultipleCameras}
+          isMinimized={isCallMinimized}
+          onToggleMinimize={() => setIsCallMinimized((prev) => !prev)}
           onAccept={acceptCall}
           onReject={rejectCall}
           onEnd={endCall}
+          onToggleMute={toggleMute}
+          onToggleCamera={toggleCamera}
+          onFlipCamera={flipCamera}
           onSwitchToVideo={requestVideoSwitch}
           onRespondSwitch={respondVideoSwitch}
         />
       </AnimatePresence>
 
+      {/* Left Sidebar / Profile Panel */}
       <ProfilePanel
+        connected={connected}
+        onlineCount={onlineCount}
+        isSearching={isSearching}
+        soundEnabled={soundEnabled}
         userState={userState}
         setUserState={setUserState}
         friends={friends}
         onStartChat={handleStartChat}
+        onCancelSearch={cancelSearch}
+        onToggleSound={toggleSound}
+        onOpenGuide={() => {
+          setIsSidebarOpen(false);
+          setIsGuideOpen(true);
+        }}
+        onCopyCode={handleCopyCode}
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
       />
 
-      <main className="flex-1 flex flex-col min-w-0 bg-white relative">
-        <button 
-          onClick={() => setIsSidebarOpen(true)}
-          className="lg:hidden absolute top-4 left-4 z-20 p-2 bg-indigo-600 text-white rounded-lg shadow-lg"
-        >
-          <Menu size={20} />
-        </button>
-
+      {/* Main Chat / Onboarding Area */}
+      <main className="flex-1 flex flex-col min-w-0 h-full relative">
         <ChatArea
+          connected={connected}
+          onlineCount={onlineCount}
+          isSearching={isSearching}
+          searchSeconds={searchSeconds}
           messages={messages}
           partnerName={userState.partnerName}
+          partnerCode={userState.partnerCode}
           partnerTyping={partnerTyping}
+          callState={callState}
+          isPartnerFriend={isPartnerFriend}
+          onOpenSidebar={() => setIsSidebarOpen(true)}
+          onOpenGuide={() => setIsGuideOpen(true)}
+          onStartRandom={() => handleStartChat()}
+          onCancelSearch={cancelSearch}
           onSendMessage={sendMessage}
           onSendTyping={sendTyping}
           onSkip={skipPartner}
-          onExit={handleExit}
+          onLeave={leaveChat}
           onAddFriend={addFriend}
           onStartCall={startCall}
-          isPartnerFriend={friends.includes(userState.partnerId || '')}
         />
       </main>
-
-      {/* Decorative background elements */}
-      <div className="fixed -top-24 -left-24 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="fixed -bottom-24 -right-24 w-64 h-64 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
     </div>
   );
 }
